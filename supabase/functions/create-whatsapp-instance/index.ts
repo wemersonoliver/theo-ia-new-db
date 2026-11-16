@@ -172,6 +172,11 @@ serve(async (req) => {
         .from("account_wa_provider").select("provider").eq("account_id", accountId).maybeSingle();
       if ((acctRow as any)?.provider === "waha") accountOverride = "waha";
       else if ((acctRow as any)?.provider === "evolution") accountOverride = "evolution";
+      // Contas do plano iGreen sempre usam WAHA.
+      if (!accountOverride) {
+        const { data: tier } = await supabase.rpc("account_plan_tier", { _account_id: accountId });
+        if (tier === "igreen") accountOverride = "waha";
+      }
     }
     if (providerOverride) {
       chosenProvider = providerOverride;
