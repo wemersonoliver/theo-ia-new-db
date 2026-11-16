@@ -1,3 +1,4 @@
+import { igreenSendMedia } from "../transport/provider-send.ts";
 import type { ToolDefinition } from "../tool-router/types.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -74,28 +75,7 @@ async function sendVideoViaEvolution(args: {
   phone: string;
   video_url: string;
 }): Promise<{ ok: boolean; provider_message_id: string | null; error?: string }> {
-  try {
-    const r = await fetch(
-      `${args.evolutionUrl}/message/sendMedia/${args.instance}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", apikey: args.evolutionKey },
-        body: JSON.stringify({
-          number: args.phone,
-          mediatype: "video",
-          media: args.video_url,
-        }),
-      },
-    );
-    if (!r.ok) {
-      const body = await r.text().catch(() => "");
-      return { ok: false, provider_message_id: null, error: `evolution_send_${r.status}: ${body.slice(0, 200)}` };
-    }
-    const j = await r.json().catch(() => ({}));
-    return { ok: true, provider_message_id: (j as { key?: { id?: string } })?.key?.id ?? null };
-  } catch (e) {
-    return { ok: false, provider_message_id: null, error: e instanceof Error ? e.message : String(e) };
-  }
+  return igreenSendMedia({ instance: args.instance, phone: args.phone, mediaUrl: args.video_url, mediaType: "video", caption: (args as any).caption });
 }
 
 async function persistOutboundVideoMessage(args: {
