@@ -662,7 +662,8 @@ serve(async (req) => {
     || !Deno.env.get("EVOLUTION_API_KEY");
   const sent = await withTimeout(
     "transport",
-    DEFAULT_TIMEOUTS.transportMs * Math.max(chunkLimited.length, 1),
+    // Cada parte inclui "digitando", pausa humana e busca do contato no provedor (WAHA).
+    25_000 * Math.max(chunkLimited.length, 1),
     () => timed("transport.send", account_id, correlation_id, () => sendOrchestrated({
       account_id, correlation_id, phone, instance, textChunks: chunkLimited.map((p) => p.text), dryRun,
     })),

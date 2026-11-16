@@ -82,7 +82,7 @@ async function persistOutboundChunk(args: {
   try {
     const client = svc();
     const msg = {
-      id: crypto.randomUUID(),
+      id: args.provider_message_id || crypto.randomUUID(),
       timestamp: new Date().toISOString(),
       from_me: true,
       content: args.text,
