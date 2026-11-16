@@ -86,22 +86,16 @@ export default function AdminWhatsAppProvider() {
         return;
       }
     }
-    // 2) Atualiza a instância atual
-    const { data: updated, error } = await (supabase as any)
-      .from("whatsapp_instances")
-      .update({ provider: target, status: "disconnected", qr_code_base64: null, pairing_code: null })
-      .eq("id", row.id)
-      .select("id, provider");
-    if (error) {
-      toast.error(`Erro: ${error.message}`);
-      return;
-    }
-    if (!updated || updated.length === 0) {
-      toast.error("Nada foi alterado. Sua conta não tem permissão para trocar esta instância (RLS bloqueou).");
+    // 2) Desconecta e exclui a sessão no provedor antigo (para de receber mensagens por lá)
+    const { data: res, error } = await supabase.functions.invoke("disconnect-whatsapp-instance", {
+      body: { instanceId: row.id, forceProvider: row.provider === "waha" ? "waha" : "evolution" },
+    });
+    if (error || (res as any)?.error) {
+      toast.error(`Erro ao desconectar: ${(res as any)?.error || error?.message}`);
       return;
     }
     toast.success(
-      `${row.owner_email || row.instance_name} → ${updated[0].provider.toUpperCase()}. Peça ao cliente para reconectar.`,
+      `${row.owner_email || row.instance_name} desconectado e movido para ${target.toUpperCase()}. Peça ao cliente para reconectar.`,
     );
     reload();
   }
