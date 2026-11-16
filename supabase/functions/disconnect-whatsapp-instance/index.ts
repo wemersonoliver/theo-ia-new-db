@@ -82,7 +82,8 @@ serve(async (req) => {
     if (!ctx) {
       return jsonResponse({ error: "Provedor não configurado" }, 500);
     }
-    if (forceProvider) ctx.provider = forceProvider;
+    // A sessão vive no provedor onde a instância foi criada.
+    ctx.provider = forceProvider || (instance.provider === "waha" ? "waha" : "evolution");
 
     const wasConnected = instance.status === "connected";
 
