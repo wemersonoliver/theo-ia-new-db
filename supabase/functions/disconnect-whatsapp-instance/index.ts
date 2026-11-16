@@ -42,10 +42,14 @@ serve(async (req) => {
 
     // Optional instanceId in body
     let bodyInstanceId: string | null = null;
+    let forceProvider: "evolution" | "waha" | null = null;
     try {
       const body = await req.json();
       bodyInstanceId = body?.instanceId || null;
+      if (body?.forceProvider === "evolution" || body?.forceProvider === "waha") forceProvider = body.forceProvider;
     } catch { /* no body */ }
+    const { data: isSuper } = await supabase.rpc("has_role", { _user_id: userId, _role: "super_admin" });
+    if (!isSuper) forceProvider = null;
 
     // Get target instance
     let instance: any = null;
@@ -57,7 +61,7 @@ serve(async (req) => {
         .select("id, instance_name, account_id, status, is_primary, provider, waha_session_name")
         .eq("id", bodyInstanceId)
         .maybeSingle();
-      if (!data || (ownedAccount?.id && data.account_id !== ownedAccount.id)) {
+      if (!data || (!isSuper && ownedAccount?.id && data.account_id !== ownedAccount.id)) {
         return jsonResponse({ error: "Instância não encontrada" }, 404);
       }
       instance = data;
@@ -78,6 +82,7 @@ serve(async (req) => {
     if (!ctx) {
       return jsonResponse({ error: "Provedor não configurado" }, 500);
     }
+    if (forceProvider) ctx.provider = forceProvider;
 
     const wasConnected = instance.status === "connected";
 
