@@ -79,7 +79,7 @@ export async function runGreen(ctx: AgentContext): Promise<AgentResult> {
   // pergunta de novo mais tarde, parecendo robótica.
   const SKIP_OPPORTUNISTIC = new Set<string>([
     "validate_invoice", "validate_identity", "handoff_human",
-    "objection_security", "invoice_rejected_reply", "send_autocadastro_link",
+    "objection_security", "invoice_rejected_reply", "send_autocadastro_link", "explain_why_cheaper",
     "waiting_invoice", "waiting_identity", "request_identity",
   ]);
   if (!ctx.media && !SKIP_OPPORTUNISTIC.has(stage)) {
@@ -677,6 +677,11 @@ Quer que eu já comece seu cadastro agora? 😉`;
       deterministicText = `${nome ? nome + ", " : ""}deixa eu te chamar um especialista pra te enviar o link oficial de auto-cadastro com segurança. Já estou transferindo, ok?`;
       tool_calls.push({ name: "handoff_to_human", args: { reason: "signup_url_not_configured" } });
     }
+  }
+
+  if (stage === "explain_why_cheaper") {
+    patch.extras = { ...(patch.extras as object ?? currentExtras), why_cheaper_explained: true, soft_closed: false };
+    deterministicText = "A iGreen tem usinas de energia solar: produz a energia e repassa para você mais barato que a distribuidora. Isso é permitido pela Lei 14.300/2022, a lei da geração distribuída. Posso seguir com seu cadastro?";
   }
 
   if (stage === "soft_close") {
@@ -1385,6 +1390,7 @@ function fallbackText(stage: string): string {
     case "family_authorization_check": return "Notei que a conta está em nome de outra pessoa. O titular é alguém da sua família e você tem autorização para seguir com a contratação?";
     case "objection_security": return "Entendo perfeitamente sua preocupação, e é muito importante essa cautela hoje em dia.\n\nSó pra te tranquilizar: a iGreen Energy faz parte do GRUPO BR, o mesmo grupo dos postos de gasolina BR espalhados pelo Brasil inteiro. É uma empresa consolidada no mercado de energia limpa, regulamentada pela ANEEL, parceira oficial das principais distribuidoras e com milhares de clientes ativos. Nosso modelo é assinatura de energia por compensação, sem obra, sem troca de distribuidora e sem custo de adesão — você continua recebendo a mesma fatura da sua distribuidora, só que com desconto.\n\nE pra você ficar ainda mais à vontade, você pode fazer todo o cadastro VOCÊ MESMO, direto pelo nosso app oficial da iGreen, sem precisar passar nenhum dado por aqui. Quer que eu te envie agora o link oficial?";
     case "send_autocadastro_link": return "Perfeito. Aqui está o link oficial do app iGreen para você fazer o cadastro com calma:\n\nhttps://app.igreen.com.br/autocadastro\n\nFico à disposição caso precise de ajuda em qualquer etapa.";
+    case "explain_why_cheaper": return "A iGreen tem usinas de energia solar: produz a energia e repassa para você mais barato que a distribuidora. Isso é permitido pela Lei 14.300/2022, a lei da geração distribuída. Posso seguir com seu cadastro?";
     case "handoff_human": return "";
     default: return "Beleza!";
   }

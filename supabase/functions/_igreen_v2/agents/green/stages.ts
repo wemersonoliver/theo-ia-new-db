@@ -31,6 +31,18 @@ export function acceptsAutoCadastro(msg: string): boolean {
   return AUTOCADASTRO_ACCEPT_RX.test(msg ?? "");
 }
 
+// Cliente pede o link para se cadastrar sozinho.
+const LINK_REQUEST_RX = /(\blink\b|auto[\s-]?cadastro|me cadastr(ar|o) sozinh|cadastr(ar|o) (eu )?mesm|fazer (eu )?mesmo|fa[cç]o (eu )?mesmo|pelo site)/i;
+export function isLinkRequest(msg: string): boolean {
+  return LINK_REQUEST_RX.test(msg ?? "");
+}
+
+// Cliente quer entender por que fica mais barato / o que a iGreen ganha.
+const WHY_CHEAPER_RX = /((por ?que|pq|como)[\s\S]{0,40}(mais barat|desconto|economi|consegue|conseguem|vend))|(o que (voc[eê]s|a igreen|vcs) ganh)|(qual (a |o )?(vantagem|segredo) (de |pra |para )?(voc[eê]s|vcs|igreen))|(de onde vem (o|esse) desconto)|(como (isso|esse desconto) (é|e) poss[ií]vel)/i;
+export function isWhyCheaperQuestion(msg: string): boolean {
+  return WHY_CHEAPER_RX.test(msg ?? "");
+}
+
 // Heurísticas determinísticas do Green specialist (D1: LLM não controla fluxo).
 // Decide qual sub-passo rodar com base em etapa_funil + última mensagem.
 // LLM só gera texto curto DENTRO do molde escolhido aqui.
@@ -67,6 +79,7 @@ export type GreenStage =
   | "family_authorization_check"
   | "objection_security"
   | "send_autocadastro_link"
+  | "explain_why_cheaper"
   | "handoff_human"
   | "handoff_voice_video"
   | "ask_full_name_cpf"
@@ -291,6 +304,16 @@ function _decideGreenStageInner(
   // PRIORIDADE -1 — pedido explícito de humano: handoff imediato.
   if (isHandoffRequest(message) && !extras.handoff_done) {
     return "handoff_human";
+  }
+
+  // PRIORIDADE -0.5 — cliente pediu o link para se cadastrar sozinho.
+  if (!hasMedia && isLinkRequest(message) && !extras.autocadastro_sent) {
+    return "send_autocadastro_link";
+  }
+
+  // PRIORIDADE -0.4 — "por que é mais barato?": explica curto (nunca é despedida).
+  if (!hasMedia && isWhyCheaperQuestion(message) && !extras.why_cheaper_explained) {
+    return "explain_why_cheaper";
   }
 
   // PRIORIDADE 0 — objeção de golpe (válida em qualquer etapa, desde que já tenha saudado).
