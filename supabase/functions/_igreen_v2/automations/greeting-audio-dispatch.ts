@@ -1,3 +1,4 @@
+import { igreenSendMedia, igreenPresence } from "../transport/provider-send.ts";
 // Greeting audio dispatch — envia áudio de saudação (slot 1 ou 2) via Evolution.
 // Mostra "gravando áudio" antes do envio (presence: recording).
 // Slot 2 aguarda delay_after_ms antes de começar.
@@ -84,43 +85,13 @@ async function getSignedUrl(storage_path: string): Promise<string | null> {
 async function sendRecordingPresence(args: {
   evolutionUrl: string; evolutionKey: string; instance: string; phone: string; durationMs: number;
 }): Promise<void> {
-  try {
-    await fetch(`${args.evolutionUrl}/chat/sendPresence/${args.instance}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: args.evolutionKey },
-      body: JSON.stringify({
-        number: args.phone,
-        delay: Math.min(15000, Math.max(2000, args.durationMs)),
-        presence: "recording",
-      }),
-    });
-  } catch (e) {
-    console.error("[greeting-audio-dispatch] presence failed (non-blocking)", e);
-  }
+  await igreenPresence({ instance: args.instance, phone: args.phone, presence: "recording", durationMs: Math.min(15000, Math.max(2000, args.durationMs)) });
 }
 
 async function sendWhatsappAudio(args: {
   evolutionUrl: string; evolutionKey: string; instance: string; phone: string; audioUrl: string;
 }): Promise<{ ok: boolean; provider_message_id: string | null; error?: string }> {
-  try {
-    const r = await fetch(`${args.evolutionUrl}/message/sendWhatsAppAudio/${args.instance}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: args.evolutionKey },
-      body: JSON.stringify({
-        number: args.phone,
-        audio: args.audioUrl,
-        encoding: true,
-      }),
-    });
-    if (!r.ok) {
-      const body = await r.text().catch(() => "");
-      return { ok: false, provider_message_id: null, error: `evolution_${r.status}: ${body.slice(0, 200)}` };
-    }
-    const j = await r.json().catch(() => ({}));
-    return { ok: true, provider_message_id: (j as { key?: { id?: string } })?.key?.id ?? null };
-  } catch (e) {
-    return { ok: false, provider_message_id: null, error: e instanceof Error ? e.message : String(e) };
-  }
+  return igreenSendMedia({ instance: args.instance, phone: args.phone, mediaUrl: args.audioUrl, mediaType: "audio", mimetype: "audio/ogg" });
 }
 
 async function persistAudioMessage(args: {

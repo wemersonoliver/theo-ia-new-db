@@ -3,10 +3,11 @@
 
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { humanize, type HumanChunk } from "./humanize.ts";
-import { computeTypingDurationMs, sendTyping } from "./typing.ts";
+import { computeTypingDurationMs } from "./typing.ts";
 import { acquireTransportLock, releaseTransportLock, waitForLock } from "./media-queue.ts";
 import { withTimeout, DEFAULT_TIMEOUTS } from "../cost-governor/timeout-orchestrator.ts";
 import { withBackoff } from "../retry/backoff.ts";
+import { igreenSendText, igreenPresence } from "./provider-send.ts";
 
 let _c: SupabaseClient | null = null;
 const svc = () => (_c ??= createClient(
@@ -64,15 +65,10 @@ async function recordEvent(args: {
   }
 }
 
-async function realSendText(args: { url: string; key: string; instance: string; phone: string; text: string }) {
-  const r = await fetch(`${args.url.replace(/\/+$/, "")}/message/sendText/${args.instance}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", apikey: args.key },
-    body: JSON.stringify({ number: args.phone, text: args.text }),
-  });
-  if (!r.ok) throw new Error(`evolution_send_${r.status}`);
-  const j = await r.json().catch(() => ({}));
-  return (j as { key?: { id?: string } })?.key?.id ?? null;
+async function realSendText(args: { account_id: string; instance: string; phone: string; text: string }) {
+  const r = await igreenSendText({ instance: args.instance, phone: args.phone, text: args.text, accountId: args.account_id });
+  if (!r.ok) throw new Error(r.error ?? "send_failed");
+  return r.provider_message_id;
 }
 
 async function persistOutboundChunk(args: {
@@ -132,8 +128,6 @@ async function persistOutboundChunk(args: {
 }
 
 export async function sendOrchestrated(args: SendOrchestratorArgs): Promise<SendOrchestratorResult> {
-  const evolutionUrl = args.evolutionUrl ?? Deno.env.get("EVOLUTION_API_URL") ?? "";
-  const evolutionKey = args.evolutionKey ?? Deno.env.get("EVOLUTION_API_KEY") ?? "";
   const lock = await waitForLock(args.phone, args.account_id, DEFAULT_TIMEOUTS.transportMs * 2);
   if (!lock) {
     return { delivered: false, chunks: 0, events: [], lock_acquired: false };
@@ -153,7 +147,7 @@ export async function sendOrchestrated(args: SendOrchestratorArgs): Promise<Send
         status: "queued",
         payload: { chars: c.text.length },
       });
-      if (args.dryRun || !evolutionUrl || !evolutionKey) {
+      if (args.dryRun) {
         await recordEvent({
           correlation_id: args.correlation_id,
           account_id: args.account_id,
@@ -167,14 +161,14 @@ export async function sendOrchestrated(args: SendOrchestratorArgs): Promise<Send
         continue;
       }
       const typingMs = computeTypingDurationMs(c.text);
-      await sendTyping({ evolutionUrl, evolutionKey, instance: args.instance, phone: args.phone, durationMs: Math.min(typingMs, c.jitter_ms) });
+      await igreenPresence({ instance: args.instance, phone: args.phone, presence: "composing", durationMs: Math.min(typingMs, c.jitter_ms), accountId: args.account_id });
       await new Promise((r) => setTimeout(r, c.jitter_ms));
       try {
         // Retry mais resiliente para o transporte: 5 tentativas, jitter exponencial
         // até 15s. Cobre instabilidade momentânea da Evolution (5xx).
         const id = await withTimeout("transport.send", DEFAULT_TIMEOUTS.transportMs * 3, () =>
           withBackoff(
-            () => realSendText({ url: evolutionUrl, key: evolutionKey, instance: args.instance, phone: args.phone, text: c.text }),
+            () => realSendText({ account_id: args.account_id, instance: args.instance, phone: args.phone, text: c.text }),
             { attempts: 5, baseMs: 800, maxMs: 15000 },
           ),
         );
