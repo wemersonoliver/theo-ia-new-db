@@ -1,5 +1,8 @@
 import { reportApiFailure, reportApiSuccess } from "./_health.ts";
 
+// Evolution API ADORMECIDA: todos os usuários usam WAHA. Mude para false para reativar.
+export const EVOLUTION_DISABLED = true;
+
 const EVOLUTION_AUTH_MODES = ["apikey", "bearer", "both"] as const;
 
 export type EvolutionAuthMode = (typeof EVOLUTION_AUTH_MODES)[number];
@@ -86,6 +89,9 @@ export async function evolutionRequest({
   preferredAuthMode?: EvolutionAuthMode;
 }): Promise<EvolutionRequestResult> {
   const normalizedUrl = normalizeEvolutionUrl(evolutionUrl);
+  if (EVOLUTION_DISABLED) {
+    return { ok: false, status: 503, url: `${normalizedUrl}${path}`, authMode: "apikey", data: { message: "Evolution API desativada" }, text: "Evolution API desativada" };
+  }
   const resolvedPath = path.startsWith("/") ? path : `/${path}`;
   const url = `${normalizedUrl}${resolvedPath}`;
 

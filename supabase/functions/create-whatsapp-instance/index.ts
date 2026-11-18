@@ -1,6 +1,7 @@
+import "../_evolution_bridge.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { buildEvolutionErrorPayload, evolutionRequest, normalizeEvolutionUrl } from "../_evolution.ts";
+import { buildEvolutionErrorPayload, evolutionRequest, normalizeEvolutionUrl, EVOLUTION_DISABLED } from "../_evolution.ts";
 import { normalizeWahaUrl, wahaGetQrCode, wahaRequestCode, wahaSessionCreate, wahaSessionDelete, wahaSessionStatus } from "../_waha.ts";
 
 const corsHeaders = {
@@ -192,6 +193,7 @@ serve(async (req) => {
       if ((defaultRow as any)?.default_provider === "waha") chosenProvider = "waha";
     }
 
+    if (EVOLUTION_DISABLED) chosenProvider = "waha";
     if (chosenProvider === "evolution" && (!evolutionUrl || !evolutionKey)) {
       return jsonResponse({ error: "Erro de configuração do servidor (Evolution)" }, 500);
     }

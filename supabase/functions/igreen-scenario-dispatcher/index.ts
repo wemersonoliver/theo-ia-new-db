@@ -1,3 +1,4 @@
+import "../_evolution_bridge.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { igreenSendText, igreenSendMedia } from "../_igreen_v2/transport/provider-send.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";

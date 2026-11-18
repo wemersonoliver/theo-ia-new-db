@@ -1,3 +1,4 @@
+import "../_evolution_bridge.ts";
 // Cron: expira assignments pendentes da Roleta e reatribui ao próximo da fila
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { requireInternalKey } from "../_cron_auth.ts";

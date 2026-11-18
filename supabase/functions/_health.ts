@@ -25,6 +25,7 @@ function admin() {
 }
 
 export async function reportApiSuccess(apiName: ApiName): Promise<void> {
+  if (apiName === "evolution_api") return; // Evolution adormecida
   try {
     const supabase = admin();
     const { data: row } = await supabase
@@ -99,6 +100,7 @@ export async function reportApiFailure(
   errorMessage: string,
   context: ApiHealthContext = {},
 ): Promise<void> {
+  if (apiName === "evolution_api") return; // Evolution adormecida
   try {
     const supabase = admin();
     const now = new Date();

@@ -1,3 +1,4 @@
+import "../_evolution_bridge.ts";
 // whatsapp-igreen-agent-v2 — Edge function principal da vertical Igreen V2.
 //
 // FASE 1 (Fundação):

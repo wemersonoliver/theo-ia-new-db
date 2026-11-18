@@ -13,6 +13,7 @@ import {
   evolutionRequest,
   normalizeEvolutionUrl,
   type EvolutionRequestResult,
+  EVOLUTION_DISABLED,
 } from "./_evolution.ts";
 import {
   buildWahaErrorPayload,
@@ -141,7 +142,7 @@ export async function resolveInstanceContext(
       .select("instance_name, status, provider, waha_session_name")
       .maybeSingle();
     if (!data) return null;
-    const provider = (data.provider === "waha" ? "waha" : "evolution") as WaProvider;
+    const provider = (EVOLUTION_DISABLED || data.provider === "waha" ? "waha" : "evolution") as WaProvider;
     const waha = pickWahaCreds({ instanceName: data.instance_name });
     return {
       provider,
@@ -203,7 +204,7 @@ export async function resolveInstanceContext(
   // Em migrações Evolution → WAHA, a linha da instância pode ficar com provider antigo.
   // O override da conta é a fonte de verdade para roteamento depois da troca no admin.
   const accountOverride = await resolveAccountProviderOverride(data.account_id);
-  const provider = (accountOverride || (data.provider === "waha" ? "waha" : "evolution")) as WaProvider;
+  const provider = (EVOLUTION_DISABLED ? "waha" : (accountOverride || (data.provider === "waha" ? "waha" : "evolution"))) as WaProvider;
   const waha = pickWahaCreds({ instanceId: data.id, instanceName: data.instance_name });
   return {
     provider,
