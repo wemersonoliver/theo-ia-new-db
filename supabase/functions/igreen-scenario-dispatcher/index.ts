@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { igreenSendText, igreenSendMedia } from "../_igreen_v2/transport/provider-send.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { evolutionRequest, normalizeEvolutionUrl } from "../_evolution.ts";
 import { extractPersonName, cleanRenderedTemplate } from "../_person-name.ts";
@@ -107,14 +108,9 @@ serve(async (req) => {
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
-  const evolutionUrl = normalizeEvolutionUrl(Deno.env.get("EVOLUTION_API_URL"));
-  const evolutionKey = Deno.env.get("EVOLUTION_API_KEY")!;
+  const evolutionUrl = normalizeEvolutionUrl(Deno.env.get("EVOLUTION_API_URL")) || "";
+  const evolutionKey = Deno.env.get("EVOLUTION_API_KEY") || "";
 
-  if (!evolutionUrl || !evolutionKey) {
-    return new Response(JSON.stringify({ error: "Evolution not configured" }), {
-      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
 
   const nowIso = isoNow();
   const { data: due, error: dueErr } = await supabase
@@ -339,7 +335,7 @@ serve(async (req) => {
       };
 
       // Send item
-      const sendRes = await sendItem(evolutionUrl, evolutionKey, instanceName, enrollment.contact_phone, renderedItem);
+      const sendRes = await sendItem(evolutionUrl, evolutionKey, instanceName, enrollment.contact_phone, renderedItem, enrollment.account_id);
 
       // Log event
       await supabase.from("igreen_scenario_events").insert({
@@ -461,60 +457,25 @@ async function applyFinalTag(supabase: any, enrollment: any): Promise<{ ok: bool
 }
 
 async function sendItem(
-  evolutionUrl: string,
-  evolutionKey: string,
+  _evolutionUrl: string,
+  _evolutionKey: string,
   instanceName: string,
   phone: string,
   item: any,
+  accountId?: string | null,
 ): Promise<{ ok: boolean; error?: string }> {
-  const number = phone;
   try {
     if (item.type === "text") {
-      const r = await evolutionRequest({
-        evolutionUrl, evolutionKey,
-        path: `/message/sendText/${instanceName}`,
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ number, text: item.content || "" }),
-      });
-      return { ok: r.ok, error: r.ok ? undefined : r.text };
+      const r = await igreenSendText({ instance: instanceName, phone, text: item.content || "", accountId });
+      return { ok: r.ok, error: r.error };
     }
-    if (item.type === "audio") {
-      const r = await evolutionRequest({
-        evolutionUrl, evolutionKey,
-        path: `/message/sendWhatsAppAudio/${instanceName}`,
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ number, audio: item.media_url }),
+    if (["audio", "image", "video", "document", "sticker"].includes(item.type)) {
+      const r = await igreenSendMedia({
+        instance: instanceName, phone, mediaUrl: item.media_url,
+        mediaType: item.type === "sticker" ? "image" : item.type,
+        caption: item.caption || undefined, mimetype: item.media_mime || undefined, accountId,
       });
-      return { ok: r.ok, error: r.ok ? undefined : r.text };
-    }
-    if (item.type === "image" || item.type === "video" || item.type === "document") {
-      const r = await evolutionRequest({
-        evolutionUrl, evolutionKey,
-        path: `/message/sendMedia/${instanceName}`,
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          number,
-          mediatype: item.type,
-          mimetype: item.media_mime || undefined,
-          caption: item.caption || undefined,
-          media: item.media_url,
-          fileName: item.media_filename || undefined,
-        }),
-      });
-      return { ok: r.ok, error: r.ok ? undefined : r.text };
-    }
-    if (item.type === "sticker") {
-      const r = await evolutionRequest({
-        evolutionUrl, evolutionKey,
-        path: `/message/sendSticker/${instanceName}`,
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ number, sticker: item.media_url }),
-      });
-      return { ok: r.ok, error: r.ok ? undefined : r.text };
+      return { ok: r.ok, error: r.error };
     }
     return { ok: false, error: `unsupported type: ${item.type}` };
   } catch (e) {

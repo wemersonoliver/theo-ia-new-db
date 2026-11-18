@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { igreenSendText } from "../_igreen_v2/transport/provider-send.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -64,22 +65,16 @@ serve(async (req) => {
           .limit(1).maybeSingle();
         instance = data;
       }
-      if (!instance || !evolutionUrl || !evolutionKey) {
-        console.error("missing instance/evolution config for", row.id);
+      if (!instance) {
+        console.error("missing instance for", row.id);
         continue;
       }
-
-      const res = await fetch(`${evolutionUrl}/message/sendText/${instance.instance_name}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", apikey: evolutionKey },
-        body: JSON.stringify({ number: row.phone, text: row.message }),
-      });
-      if (!res.ok) {
-        console.error("send error", row.id, await res.text());
+      const sr = await igreenSendText({ instance: instance.instance_name, phone: row.phone, text: row.message, accountId: row.account_id });
+      if (!sr.ok) {
+        console.error("send error", row.id, sr.error);
         continue;
       }
-      const parsed = await res.json().catch(() => ({}));
-      const wid = parsed?.key?.id || parsed?.messageId || null;
+      const wid = sr.provider_message_id;
 
       // Persiste no histórico
       const newMsg = {
