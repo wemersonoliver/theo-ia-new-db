@@ -585,12 +585,18 @@ serve(async (req) => {
       }
 
       case "confirm_appointment": {
-        // Find appointment by phone (upcoming, not cancelled)
+        // Só agendamentos FUTUROS (horário de Brasília). Antes pegava o mais antigo
+        // ainda "scheduled", que podia ser de meses atrás. Prioriza o que recebeu
+        // lembrete recentemente (é a ele que o cliente está respondendo).
+        const nowBrt = new Date(Date.now() - 3 * 3600_000);
+        const todayBrt = nowBrt.toISOString().slice(0, 10);
+        const nowMinBrt = nowBrt.getUTCHours() * 60 + nowBrt.getUTCMinutes();
         let query = supabase
           .from("appointments")
           .select("*")
           .eq("user_id", userId)
           .eq("status", "scheduled")
+          .gte("appointment_date", todayBrt)
           .order("appointment_date", { ascending: true })
           .order("appointment_time", { ascending: true });
 
@@ -601,7 +607,16 @@ serve(async (req) => {
           query = query.eq("id", appointmentId);
         }
 
-        const { data: aptToConfirm } = await query.limit(1).maybeSingle();
+        const { data: candidates } = await query.limit(20);
+        const upcoming = (candidates || []).filter((a: any) => {
+          if (a.appointment_date !== todayBrt) return true;
+          const [h, m] = String(a.appointment_time || "00:00").split(":").map(Number);
+          return h * 60 + m + 60 >= nowMinBrt; // tolera até 1h após o início
+        });
+        const recentReminder = upcoming
+          .filter((a: any) => a.reminder_sent_at && Date.now() - new Date(a.reminder_sent_at).getTime() < 48 * 3600_000)
+          .sort((a: any, b: any) => new Date(b.reminder_sent_at).getTime() - new Date(a.reminder_sent_at).getTime());
+        const aptToConfirm = recentReminder[0] || upcoming[0] || null;
 
         if (!aptToConfirm) {
           return new Response(JSON.stringify({ 
