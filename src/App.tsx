@@ -9,6 +9,7 @@ import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/lib/auth";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
+import { SignupAttribution } from "@/components/SignupAttribution";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 
 // Páginas públicas leves carregadas eagerly para entrada rápida
@@ -133,6 +134,7 @@ const App = () => (
           <Sonner />
           <BrowserRouter>
             <ImpersonationBanner />
+            <SignupAttribution />
             <InstallPrompt />
             <AppErrorBoundary>
             <Suspense fallback={<RouteFallback />}>

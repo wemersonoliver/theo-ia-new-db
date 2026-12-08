@@ -1,6 +1,10 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
+import { captureAttribution } from "@/lib/attribution";
+
+// Guarda a origem da visita (UTM, fbclid) antes de qualquer redirecionamento
+captureAttribution();
 
 // Dark mode is the default and enforced for all users
 const savedTheme = localStorage.getItem("theme");

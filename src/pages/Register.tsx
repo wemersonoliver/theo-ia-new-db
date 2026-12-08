@@ -73,9 +73,7 @@ export default function Register() {
     if (error) {
       toast.error("Erro ao criar conta: " + error.message);
     } else {
-      if (typeof window !== 'undefined' && (window as any).fbq) {
-        (window as any).fbq('track', 'StartTrial');
-      }
+      // O StartTrial do pixel sai de src/lib/attribution.ts, quando o banco confirma a conta nova.
       toast.success("Conta criada com sucesso!");
       navigate("/onboarding");
     }
@@ -233,9 +231,6 @@ export default function Register() {
                   return;
                 }
                 setGoogleLoading(true);
-                if (typeof window !== 'undefined' && (window as any).fbq) {
-                  (window as any).fbq('track', 'StartTrial');
-                }
                 const { error } = await signInWithGoogle();
                 if (error) {
                   toast.error("Erro ao cadastrar com Google: " + error.message);
